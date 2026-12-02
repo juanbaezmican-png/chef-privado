@@ -1,7 +1,8 @@
 import { RECIPES } from './data/recipes.js';
 import { FOOD_BY_ID, AISLES } from './data/foods.js';
 import { state, save, uid, dkey, addDays, today, mondayOf, parseKey, prettyDate, dowName } from './store.js';
-import { getRecipe, recipeNutrients, targets, dayNutrients, mealNutrients } from './nutrition.js';
+import { getRecipe, recipeNutrients, targets, dayNutrients, mealNutrients, recipeCost } from './nutrition.js';
+import { weeklyBudget } from './data/prices.js';
 
 export const MEALS = ['desayuno', 'comida', 'merienda', 'cena'];
 export const MEAL_LABEL = { desayuno: 'Desayuno', comida: 'Comida', merienda: 'Merienda', cena: 'Cena' };
@@ -90,7 +91,14 @@ function score(r, ctx, k, meal) {
     if (r.cat === ctx.dayCats[k]) s -= 2; // no repetir tipo en el mismo día
   }
   if (state.favorites.includes(r.id)) s += 1.5;
+  s -= recipeCost(r) * budgetWeight(); // presupuesto: lo caro solo si compensa en hierro
   return s;
+}
+
+// Cuanto más ajustado el presupuesto, más pesa el precio al elegir recetas (≈ 1,6 con 150 €/mes)
+function budgetWeight() {
+  const wk = weeklyBudget(state.profile.budget);
+  return Math.min(4, Math.max(0.4, 3 * (34.6 / wk) ** 1.5));
 }
 
 function pick(list, ctx, k, meal) {
@@ -161,7 +169,7 @@ export function generateWeek(weekStart) {
     if (pool.filter((r) => !prev.includes(r.id)).length >= nRec) pool = pool.filter((r) => !prev.includes(r.id));
     const chosen = [];
     const cats = new Set();
-    const ranked = pool.map((r) => ({ r, s: recipeNutrients(r).fe + Math.random() * 4 + (r.cat === 'legumbre' ? 1.5 : 0) })).sort((a, b) => b.s - a.s);
+    const ranked = pool.map((r) => ({ r, s: recipeNutrients(r).fe + Math.random() * 4 + (r.cat === 'legumbre' ? 1.5 : 0) - recipeCost(r) * budgetWeight() })).sort((a, b) => b.s - a.s);
     for (const { r } of ranked) {
       if (chosen.length >= nRec) break;
       if (cats.has(r.cat)) continue;

@@ -2,7 +2,8 @@
 // en cada mensaje (solo se va añadiendo, nunca se edita).
 import { state, save, uid, today, addDays, prettyDate } from './store.js';
 import { FOOD_BY_ID } from './data/foods.js';
-import { getRecipe, dayNutrients, targets, fmt } from './nutrition.js';
+import { getRecipe, dayNutrients, targets, fmt, dayCost } from './nutrition.js';
+import { weeklyBudget } from './data/prices.js';
 import { MEALS, SHIFTS, swapMeal, setShift, replanDay, defaultLoc } from './planner.js';
 import { esc, toast, render, ui } from './app.js';
 
@@ -113,6 +114,12 @@ function resizeImage(file) {
 }
 
 // Contexto de la app que acompaña a cada mensaje
+function weekCostEst() {
+  let c = 0;
+  for (let i = 0; i < 8; i++) c += dayCost(state.plan[addDays(today(), i)]);
+  return c * 7 / 8;
+}
+
 function buildContext() {
   const k = today();
   const now = new Date();
@@ -120,7 +127,7 @@ function buildContext() {
   lines.push(`HOY: ${k} (${prettyDate(k)}), son las ${now.getHours()}:${String(now.getMinutes()).padStart(2, '0')}.`);
   const p = state.profile;
   const T = targets();
-  lines.push(`Perfil: ${p.weight ? `${p.weight} kg` : 'peso desconocido (estimado 58 kg)'}, ${p.height} cm, ${p.age} años, gimnasio ${p.gymDays} días/semana. Cena en turno de tarde: ${p.eveningDinner === 'casa' ? 'en casa al llegar' : 'tupper en el hospital'}. Vísceras en el menú: ${p.offal ? 'sí' : 'no'}.`);
+  lines.push(`Perfil: ${p.weight ? `${p.weight} kg` : 'peso desconocido (estimado 58 kg)'}, ${p.height} cm, ${p.age} años, gimnasio ${p.gymDays} días/semana. Cena en turno de tarde: ${p.eveningDinner === 'casa' ? 'en casa al llegar' : 'tupper en el hospital'}. Vísceras en el menú: ${p.offal ? 'sí' : 'no'}. Presupuesto de comida: ${p.budget || 150} €/mes (≈ ${Math.round(weeklyBudget(p.budget))} €/semana); coste estimado del menú de estos 8 días: ${Math.round(weekCostEst())} €.`);
   lines.push(`Objetivos diarios: ${T.kcal} kcal, ${T.p} g proteína, ${T.fe} mg hierro, ${T.vc} mg vit C, ${T.b12} µg B12, ${T.fol} µg folato, ${T.ca} mg calcio.`);
   lines.push('', 'MENÚ Y TURNOS (próximos 8 días):');
   for (let i = 0; i < 8; i++) {

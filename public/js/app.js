@@ -1,7 +1,8 @@
 import { state, save, onChange, uid, today, addDays, mondayOf, parseKey, prettyDate, shortDate, dowName, dkey, exportData, importData } from './store.js';
 import { FOODS, FOOD_BY_ID, NUTRIENTS, NRV, claims } from './data/foods.js';
 import { RECIPES } from './data/recipes.js';
-import { getRecipe, targets, recipeNutrients, dayNutrients, mealNutrients, foodNutrients, fmt } from './nutrition.js';
+import { getRecipe, targets, recipeNutrients, dayNutrients, mealNutrients, foodNutrients, fmt, dayCost } from './nutrition.js';
+import { costOf, weeklyBudget } from './data/prices.js';
 import {
   MEALS, MEAL_LABEL, SHIFTS, slotSpec, generateWeek, replanDay, setShift, swapMeal, toggleDone, completeBatch,
   batchAllocation, batchForWeek, defrostFor, bagFor, shoppingFor, qtyText, packText, fmtG, defaultLoc, weekDays, needsPlan, candidates, addTupper,
@@ -72,6 +73,7 @@ function bar(name, val, target, color) {
   const pct = target ? Math.min(100, (val / target) * 100) : 0;
   return `<div class="bar-row"><span class="name">${esc(name)}</span><span class="bar"><i class="${pct >= 100 ? 'full' : ''}" style="width:${pct}%;background:var(--${color})"></i></span><span class="val">${fmtNum(val)} / ${fmtNum(target)}</span></div>`;
 }
+function euro(v) { return `${Math.round(v)} €`; }
 function fmtNum(v) { return v >= 100 ? Math.round(v).toString() : (Math.round(v * 10) / 10).toString().replace('.', ','); }
 
 function nutritionBars(n, T) {
@@ -229,6 +231,9 @@ function viewSemana() {
   const hasPlan = days.some((k) => state.plan[k]);
   const label = ui.weekOffset === 0 ? 'Esta semana' : ui.weekOffset === 1 ? 'La que viene' : ui.weekOffset < 0 ? 'Semana pasada' : `Dentro de ${ui.weekOffset} semanas`;
   const ironAvg = days.filter((k) => state.plan[k]).reduce((s, k) => s + dayNutrients(state.plan[k]).fe, 0) / Math.max(1, days.filter((k) => state.plan[k]).length);
+  const weekCost = days.reduce((s, k) => s + dayCost(state.plan[k]), 0);
+  const wb = weeklyBudget(state.profile.budget);
+  const costDays = days.filter((k) => dayCost(state.plan[k]) > 0).length;
   return `<section class="view band-white">
     ${topbar('Semana')}
     <div class="hero" style="padding-bottom:10px">
@@ -236,6 +241,7 @@ function viewSemana() {
       <span class="sticker f-mint" style="right:10px;top:0;transform:rotate(-8deg)">🗓️</span>
       <h1 class="display md">${esc(label)}</h1>
       <p class="tagline" style="font-size:17px">${esc(shortDate(mon))} – ${esc(shortDate(days[6]))}${hasPlan ? ` · media de hierro ${fmtNum(ironAvg)} mg/día` : ''}</p>
+      ${hasPlan ? `<p class="small mt12"><span class="chip ${weekCost > wb * costDays / 7 * 1.05 ? 'f-ember' : 'f-mint'}" style="pointer-events:none">≈ ${euro(weekCost)} ${costDays < 7 ? `en ${costDays} días` : 'la semana'} · presupuesto ${euro(wb)}/semana</span></p>` : ''}
     </div>
     <div class="row">
       <button class="btn sm" data-act="week" data-d="-1" aria-label="Semana anterior">←</button>
@@ -297,6 +303,7 @@ function viewCompra() {
   const groups = shoppingFor(from, to);
   const checked = state.shopping.checked;
   const total = groups.reduce((s, g) => s + g.items.filter((i) => i.missing > 0).length, 0) + state.shopping.extra.length;
+  const listCost = groups.reduce((s, g) => s + g.items.filter((i) => i.missing > 0).reduce((t, i) => t + costOf(i.id, i.cond ? Math.min(i.f.pack || 100, 250) : i.missing), 0), 0);
   const colors = ['mint', 'ember', 'sky', 'sun', 'lavender', 'violet', 'blue'];
   return `<section class="view band-gray">
     ${topbar('Compra')}
@@ -305,6 +312,7 @@ function viewCompra() {
       <span class="sticker f-sun" style="right:10px;top:6px;transform:rotate(10deg)">🛒</span>
       <h1 class="display md">La lista</h1>
       <p class="tagline" style="font-size:17px">Mercadona · ${total} cosas · ya descuenta lo que tienes en casa</p>
+      <p class="small mt12"><span class="chip f-sun" style="pointer-events:none">≈ ${euro(listCost)} · presupuesto ${euro(weeklyBudget(state.profile.budget))}/semana</span></p>
     </div>
     <div class="seg">
       <button class="chip ${range === 'this' ? 'on' : ''}" data-act="shop-range" data-r="this">Lo que queda de semana</button>
@@ -487,6 +495,7 @@ function viewAjustes() {
         <label class="field" style="flex:1"><span>Edad</span><input class="input" name="age" inputmode="numeric" value="${esc(p.age)}"></label>
       </div>
       <label class="field"><span>Días de gimnasio por semana</span><input class="input" name="gymDays" inputmode="numeric" value="${esc(p.gymDays)}"></label>
+      <label class="field"><span>Presupuesto de comida (€ al mes)</span><input class="input" name="budget" inputmode="numeric" value="${esc(p.budget)}"></label>
       <label class="field"><span>Cena en turno de tarde</span>
         <select class="input" name="eveningDinner"><option value="hospital" ${p.eveningDinner === 'hospital' ? 'selected' : ''}>En el hospital (tupper)</option><option value="casa" ${p.eveningDinner === 'casa' ? 'selected' : ''}>En casa al llegar</option></select></label>
       <label class="field"><span>Día de batch cooking</span>
@@ -829,14 +838,14 @@ document.addEventListener('submit', (e) => {
     render();
     toast('Ahora marca tus turnos de este mes');
   } else if (kind === 'settings') {
-    const before = JSON.stringify([state.profile.eveningDinner, state.profile.batchDay, state.profile.offal]);
+    const before = JSON.stringify([state.profile.eveningDinner, state.profile.batchDay, state.profile.offal, state.profile.budget]);
     Object.assign(state.profile, {
       name: fd.name.trim(), weight: fd.weight.replace(',', '.').trim(), height: Number(fd.height) || 164, age: Number(fd.age) || 22,
-      gymDays: Number(fd.gymDays) || 0, eveningDinner: fd.eveningDinner, batchDay: Number(fd.batchDay), offal: fd.offal === '1',
+      gymDays: Number(fd.gymDays) || 0, budget: Number(fd.budget) || 150, eveningDinner: fd.eveningDinner, batchDay: Number(fd.batchDay), offal: fd.offal === '1',
       dislikes: fd.dislikes.trim(), partner: fd.partner.trim(), banter: fd.banter.trim(), accessCode: fd.accessCode.trim(),
     });
     save({ silent: true });
-    if (before !== JSON.stringify([state.profile.eveningDinner, state.profile.batchDay, state.profile.offal])) {
+    if (before !== JSON.stringify([state.profile.eveningDinner, state.profile.batchDay, state.profile.offal, state.profile.budget])) {
       const mon = mondayOf(today()); generateWeek(mon);
     }
     toast('Guardado ✓');

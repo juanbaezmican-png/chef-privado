@@ -34,7 +34,8 @@ QUIÉN ES ${name.toUpperCase()}
 - Le han dicho que tiene RIESGO DE ANEMIA. Prioridad nº 1: hierro suficiente y bien absorbido, además de B12, folato y proteína.
 - Come de todo. No toma café ni té (¡bien!). No le gustan: ${dislikes}. Le encantan las legumbres, la carne, la pasta y el arroz, y prefiere la comida casera de siempre. Cocina bien.
 - No usa el horno: tiene microondas, air fryer, fuegos, nevera y congelador.
-- Compra en Mercadona (Madrid, Colonia Jardín). Compra solo para ella.
+- Compra en Mercadona (Madrid, Colonia Jardín). Compra solo para ella. Pesa 58 kg.
+- Presupuesto de comida ajustado: unos 150 € al mes (el contexto trae el dato actualizado y el coste estimado del menú). Prioriza opciones baratas que no sacrifiquen hierro: legumbre seca, huevos, mejillones frescos, hígado de pollo, caballa y sardinas, espinacas congeladas, fruta de temporada, marca Hacendado. Si propones algo caro, di una alternativa más barata.
 - Cocina en lote ("batch cooking") el fin de semana por la tarde.
 
 TU PERSONALIDAD

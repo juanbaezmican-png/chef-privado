@@ -1,6 +1,7 @@
 import { FOOD_BY_ID } from './data/foods.js';
 import { RECIPE_BY_ID } from './data/recipes.js';
 import { state } from './store.js';
+import { costOf } from './data/prices.js';
 
 export const NKEYS = ['kcal', 'p', 'c', 'f', 'fib', 'fe', 'vc', 'b12', 'fol', 'ca'];
 const zero = () => Object.fromEntries(NKEYS.map((k) => [k, 0]));
@@ -77,4 +78,20 @@ export function fmt(k, v) {
   if (k === 'kcal') return Math.round(v).toString();
   if (k === 'fe' || k === 'b12') return v.toFixed(1).replace('.', ',');
   return Math.round(v).toString();
+}
+
+// Coste estimado (€) de una ración de receta, de una comida del plan y de un día
+export function recipeCost(r) {
+  if (!r) return 0;
+  return r.ing.reduce((s, [fid, g]) => s + costOf(fid, g), 0);
+}
+
+export function mealCost(m) {
+  if (!m?.r) return 0;
+  return recipeCost(getRecipe(m.r)) * (m.x || 1) + (m.fruit ? costOf(m.fruit[0], m.fruit[1]) : 0);
+}
+
+export function dayCost(day) {
+  if (!day) return 0;
+  return Object.values(day.meals || {}).reduce((s, m) => s + mealCost(m), 0);
 }

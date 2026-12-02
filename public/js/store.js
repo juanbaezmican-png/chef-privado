@@ -10,7 +10,7 @@ const defaults = () => ({
   profile: {
     name: '',
     partner: '',
-    weight: '',
+    weight: '58',
     height: 164,
     age: 22,
     gymDays: 3,
@@ -19,6 +19,7 @@ const defaults = () => ({
     offal: false, // incluir hígado/morcilla en el menú
     dislikes: 'pollo sudado, picante',
     banter: '',
+    budget: 150, // € al mes en comida
     accessCode: '',
   },
   shifts: {}, // 'YYYY-MM-DD' -> 'libre' | 'tarde' | 'doble' | 'manana'
