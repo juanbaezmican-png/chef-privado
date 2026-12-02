@@ -9,7 +9,7 @@ const defaults = () => ({
   onboarded: false,
   profile: {
     name: '',
-    partner: '',
+    partner: 'Juan',
     weight: '58',
     height: 164,
     age: 22,
