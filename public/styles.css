@@ -103,6 +103,7 @@ a { color: inherit; }
 .hero { position: relative; padding: 18px 0 22px; margin-bottom: 8px; }
 .ribbon { position: absolute; inset: -10px -40px auto -40px; height: 230px; width: calc(100% + 80px); z-index: 0; pointer-events: none; }
 .hero > .display, .hero > .tagline, .hero > p, .hero > .row { position: relative; z-index: 1; }
+:where(.hero ~ *) { position: relative; z-index: 1; }
 .sticker {
   position: absolute; z-index: 2;
   width: 58px; height: 58px; border-radius: var(--r-pill);
